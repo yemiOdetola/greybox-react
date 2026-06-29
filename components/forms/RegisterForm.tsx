@@ -29,6 +29,7 @@ import SubmitButton from "../SubmitButton";
 const RegisterForm = ({ user }: { user: User }) => {
   const router = useRouter();
   const [isLoading, setIsLoading] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
 
   const form = useForm<z.infer<typeof PatientFormValidation>>({
     resolver: zodResolver(PatientFormValidation),
@@ -42,6 +43,7 @@ const RegisterForm = ({ user }: { user: User }) => {
 
   const onSubmit = async (values: z.infer<typeof PatientFormValidation>) => {
     setIsLoading(true);
+    setSubmitError(null);
 
     // Store file info in form data as
     let formData;
@@ -88,13 +90,17 @@ const RegisterForm = ({ user }: { user: User }) => {
       const newPatient = await registerPatient(patient);
 
       if (newPatient) {
+        router.prefetch(`/patients/${user.$id}/new-appointment`);
         router.push(`/patients/${user.$id}/new-appointment`);
+        return;
       }
+
+      setSubmitError("We couldn't save the patient profile. Please try again.");
     } catch (error) {
       console.log(error);
+      setSubmitError("We couldn't save the patient profile. Please try again.");
+      setIsLoading(false);
     }
-
-    setIsLoading(false);
   };
 
   return (
@@ -375,7 +381,14 @@ const RegisterForm = ({ user }: { user: User }) => {
           />
         </section>
 
-        <SubmitButton isLoading={isLoading}>Submit and Continue</SubmitButton>
+        {submitError && <p className="text-14-regular text-red-500">{submitError}</p>}
+
+        <SubmitButton
+          isLoading={isLoading}
+          loadingText="Saving profile..."
+        >
+          Submit and Continue
+        </SubmitButton>
       </form>
     </Form>
   );

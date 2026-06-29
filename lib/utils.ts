@@ -5,7 +5,27 @@ export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
 }
 
-export const parseStringify = (value: any) => JSON.parse(JSON.stringify(value));
+export const parseStringify = (value: any) => {
+  try {
+    return JSON.parse(JSON.stringify(value));
+  } catch (error) {
+    // Fallback for non-serializable objects
+    if (value && typeof value === 'object') {
+      const plainObject: any = {};
+      for (const key in value) {
+        if (Object.prototype.hasOwnProperty.call(value, key)) {
+          const val = value[key];
+          // Skip non-serializable properties
+          if (val !== undefined && typeof val !== 'function' && typeof val !== 'symbol') {
+            plainObject[key] = val;
+          }
+        }
+      }
+      return plainObject;
+    }
+    return value;
+  }
+};
 
 export const convertFileToUrl = (file: File) => URL.createObjectURL(file);
 

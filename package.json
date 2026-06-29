@@ -3,7 +3,12 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "dev": "next dev",
+    "clean": "rm -rf .next",
+    "free-ports": "for p in 3000 3001; do lsof -ti tcp:$p | xargs kill -9 2>/dev/null || true; done",
+    "dev": "npm run clean && npm run free-ports && concurrently -k \"npm run db\" \"npm run dev:web\"",
+    "dev:web": "next dev -p 3000",
+    "db": "json-server db.json --port 3001",
+    "dev:full": "npm run dev",
     "build": "next build",
     "start": "next start",
     "lint": "next lint"
@@ -33,7 +38,6 @@
     "next": "14.2.3",
     "next-themes": "^0.3.0",
     "node-appwrite": "^12.0.1",
-    "node-path-utils": "^1.23.2",
     "prettier": "^3.2.5",
     "react": "^18",
     "react-datepicker": "^6.9.0",
@@ -51,9 +55,11 @@
     "@types/react": "^18",
     "@types/react-datepicker": "^6.2.0",
     "@types/react-dom": "^18",
+    "concurrently": "^10.0.3",
     "eslint": "^8",
     "eslint-config-next": "14.2.3",
     "eslint-plugin-import": "^2.29.1",
+    "json-server": "^1.0.0-beta.15",
     "postcss": "^8",
     "tailwindcss": "^3.4.1",
     "typescript": "^5"

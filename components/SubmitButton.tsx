@@ -6,9 +6,15 @@ interface ButtonProps {
   isLoading: boolean;
   className?: string;
   children: React.ReactNode;
+  loadingText?: string;
 }
 
-const SubmitButton = ({ isLoading, className, children }: ButtonProps) => {
+const SubmitButton = ({
+  isLoading,
+  className,
+  children,
+  loadingText = "Loading...",
+}: ButtonProps) => {
   return (
     <Button
       type="submit"
@@ -24,7 +30,7 @@ const SubmitButton = ({ isLoading, className, children }: ButtonProps) => {
             height={24}
             className="animate-spin"
           />
-          Loading...
+          {loadingText}
         </div>
       ) : (
         children

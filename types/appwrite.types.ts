@@ -1,6 +1,8 @@
-import { Models } from "node-appwrite";
-
-export interface Patient extends Models.Document {
+export interface Patient {
+  id?: string;
+  $id: string;
+  $createdAt?: string;
+  $updatedAt?: string;
   userId: string;
   name: string;
   email: string;
@@ -24,9 +26,13 @@ export interface Patient extends Models.Document {
   privacyConsent: boolean;
 }
 
-export interface Appointment extends Models.Document {
+export interface Appointment {
+  id?: string;
+  $id: string;
+  $createdAt?: string;
+  $updatedAt?: string;
   patient: Patient;
-  schedule: Date;
+  schedule: Date | string;
   status: Status;
   primaryPhysician: string;
   reason: string;

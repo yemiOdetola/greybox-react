@@ -17,6 +17,7 @@ import SubmitButton from "../SubmitButton";
 export const PatientForm = () => {
   const router = useRouter();
   const [isLoading, setIsLoading] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
 
   const form = useForm<z.infer<typeof UserFormValidation>>({
     resolver: zodResolver(UserFormValidation),
@@ -29,6 +30,7 @@ export const PatientForm = () => {
 
   const onSubmit = async (values: z.infer<typeof UserFormValidation>) => {
     setIsLoading(true);
+    setSubmitError(null);
 
     try {
       const user = {
@@ -40,13 +42,17 @@ export const PatientForm = () => {
       const newUser = await createUser(user);
 
       if (newUser) {
+        router.prefetch(`/patients/${newUser.$id}/register`);
         router.push(`/patients/${newUser.$id}/register`);
+        return;
       }
+
+      setSubmitError("We couldn't create the account. Please try again.");
     } catch (error) {
       console.log(error);
+      setSubmitError("We couldn't create the account. Please try again.");
+      setIsLoading(false);
     }
-
-    setIsLoading(false);
   };
 
   return (
@@ -85,7 +91,11 @@ export const PatientForm = () => {
           placeholder="(555) 123-4567"
         />
 
-        <SubmitButton isLoading={isLoading}>Get Started</SubmitButton>
+        {submitError && <p className="text-14-regular text-red-500">{submitError}</p>}
+
+        <SubmitButton isLoading={isLoading} loadingText="Creating account...">
+          Get Started
+        </SubmitButton>
       </form>
     </Form>
   );

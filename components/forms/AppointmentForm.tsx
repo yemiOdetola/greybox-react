@@ -37,6 +37,7 @@ export const AppointmentForm = ({
 }) => {
   const router = useRouter();
   const [isLoading, setIsLoading] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
 
   const AppointmentFormValidation = getAppointmentSchema(type);
 
@@ -57,6 +58,7 @@ export const AppointmentForm = ({
     values: z.infer<typeof AppointmentFormValidation>
   ) => {
     setIsLoading(true);
+    setSubmitError(null);
 
     let status;
     switch (type) {
@@ -86,10 +88,16 @@ export const AppointmentForm = ({
 
         if (newAppointment) {
           form.reset();
+          router.prefetch(
+            `/patients/${userId}/new-appointment/success?appointmentId=${newAppointment.$id}`
+          );
           router.push(
             `/patients/${userId}/new-appointment/success?appointmentId=${newAppointment.$id}`
           );
+          return;
         }
+
+        setSubmitError("We couldn't submit the appointment. Please try again.");
       } else {
         const appointmentToUpdate = {
           userId,
@@ -108,12 +116,21 @@ export const AppointmentForm = ({
         if (updatedAppointment) {
           setOpen && setOpen(false);
           form.reset();
+          setIsLoading(false);
+          return;
         }
+
+        setSubmitError("We couldn't update the appointment. Please try again.");
       }
     } catch (error) {
       console.log(error);
+      setSubmitError(
+        type === "create"
+          ? "We couldn't submit the appointment. Please try again."
+          : "We couldn't update the appointment. Please try again."
+      );
+      setIsLoading(false);
     }
-    setIsLoading(false);
   };
 
   let buttonLabel;
@@ -210,10 +227,19 @@ export const AppointmentForm = ({
 
         <SubmitButton
           isLoading={isLoading}
+          loadingText={
+            type === "create"
+              ? "Submitting appointment..."
+              : type === "schedule"
+                ? "Scheduling appointment..."
+                : "Cancelling appointment..."
+          }
           className={`${type === "cancel" ? "shad-danger-btn" : "shad-primary-btn"} w-full`}
         >
           {buttonLabel}
         </SubmitButton>
+
+        {submitError && <p className="text-14-regular text-red-500">{submitError}</p>}
       </form>
     </Form>
   );

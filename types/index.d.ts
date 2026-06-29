@@ -55,3 +55,30 @@ declare type UpdateAppointmentParams = {
   appointment: Appointment;
   type: string;
 };
+
+declare type AlertSeverity = "Low" | "Medium" | "High";
+declare type AlertStatus = "Open" | "In Progress" | "Resolved";
+declare type AlertType = "Appointment" | "Lab Result" | "Medication" | "Follow-up" | "Other";
+
+declare type CreateAlertParams = {
+  patientName: string;
+  alertType: AlertType;
+  severity: AlertSeverity;
+  description: string;
+};
+
+declare type UpdateAlertParams = {
+  alertId: string;
+  status: AlertStatus;
+};
+
+declare interface Alert {
+  $id: string;
+  patientName: string;
+  alertType: AlertType;
+  severity: AlertSeverity;
+  status: AlertStatus;
+  description: string;
+  createdDate: string;
+  $createdAt: string;
+}

@@ -1,65 +1,54 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { ID, Query } from "node-appwrite";
 
 import { Appointment } from "@/types/appwrite.types";
 
-import {
-  APPOINTMENT_COLLECTION_ID,
-  DATABASE_ID,
-  databases,
-  messaging,
-} from "../appwrite.config";
-import { formatDateTime, parseStringify } from "../utils";
+import { apiClient } from "../api-client";
 
 //  CREATE APPOINTMENT
 export const createAppointment = async (
   appointment: CreateAppointmentParams
 ) => {
   try {
-    const newAppointment = await databases.createDocument(
-      DATABASE_ID!,
-      APPOINTMENT_COLLECTION_ID!,
-      ID.unique(),
-      appointment
-    );
+    const patients = await apiClient.getCollection<Patient>("patients");
+    const patient = patients.find((record) => record.userId === appointment.userId);
+
+    if (!patient) {
+      throw new Error("Patient record not found for this user");
+    }
+
+    const newAppointment = await apiClient.createItem<Appointment>("appointments", {
+      userId: appointment.userId,
+      patient,
+      primaryPhysician: appointment.primaryPhysician,
+      schedule: new Date(appointment.schedule).toISOString(),
+      reason: appointment.reason,
+      status: appointment.status,
+      note: appointment.note,
+      cancellationReason: null,
+      $id: `appointment_${Date.now()}`,
+      $createdAt: new Date().toISOString(),
+      $updatedAt: new Date().toISOString(),
+    });
 
     revalidatePath("/admin");
-    return parseStringify(newAppointment);
+    return newAppointment;
   } catch (error) {
     console.error("An error occurred while creating a new appointment:", error);
+    throw error;
   }
 };
 
 //  GET RECENT APPOINTMENTS
 export const getRecentAppointmentList = async () => {
   try {
-    const appointments = await databases.listDocuments(
-      DATABASE_ID!,
-      APPOINTMENT_COLLECTION_ID!,
-      [Query.orderDesc("$createdAt")]
+    const appointments = await apiClient.getCollection<Appointment>("appointments");
+    const sortedAppointments = [...appointments].sort(
+      (left, right) =>
+        new Date(right.$createdAt ?? right.schedule).getTime() -
+        new Date(left.$createdAt ?? left.schedule).getTime()
     );
-
-    // const scheduledAppointments = (
-    //   appointments.documents as Appointment[]
-    // ).filter((appointment) => appointment.status === "scheduled");
-
-    // const pendingAppointments = (
-    //   appointments.documents as Appointment[]
-    // ).filter((appointment) => appointment.status === "pending");
-
-    // const cancelledAppointments = (
-    //   appointments.documents as Appointment[]
-    // ).filter((appointment) => appointment.status === "cancelled");
-
-    // const data = {
-    //   totalCount: appointments.total,
-    //   scheduledCount: scheduledAppointments.length,
-    //   pendingCount: pendingAppointments.length,
-    //   cancelledCount: cancelledAppointments.length,
-    //   documents: appointments.documents,
-    // };
 
     const initialCounts = {
       scheduledCount: 0,
@@ -67,7 +56,7 @@ export const getRecentAppointmentList = async () => {
       cancelledCount: 0,
     };
 
-    const counts = (appointments.documents as Appointment[]).reduce(
+    const counts = sortedAppointments.reduce(
       (acc, appointment) => {
         switch (appointment.status) {
           case "scheduled":
@@ -86,33 +75,32 @@ export const getRecentAppointmentList = async () => {
     );
 
     const data = {
-      totalCount: appointments.total,
+      totalCount: sortedAppointments.length,
       ...counts,
-      documents: appointments.documents,
+      documents: sortedAppointments,
     };
 
-    return parseStringify(data);
+    return data;
   } catch (error) {
     console.error(
       "An error occurred while retrieving the recent appointments:",
       error
     );
+    throw error;
   }
 };
 
 //  SEND SMS NOTIFICATION
 export const sendSMSNotification = async (userId: string, content: string) => {
   try {
-    // https://appwrite.io/docs/references/1.5.x/server-nodejs/messaging#createSms
-    const message = await messaging.createSms(
-      ID.unique(),
+    return {
+      userId,
       content,
-      [],
-      [userId]
-    );
-    return parseStringify(message);
+      delivered: false,
+    };
   } catch (error) {
     console.error("An error occurred while sending sms:", error);
+    throw error;
   }
 };
 
@@ -125,40 +113,46 @@ export const updateAppointment = async ({
   type,
 }: UpdateAppointmentParams) => {
   try {
-    // Update appointment to scheduled -> https://appwrite.io/docs/references/cloud/server-nodejs/databases#updateDocument
-    const updatedAppointment = await databases.updateDocument(
-      DATABASE_ID!,
-      APPOINTMENT_COLLECTION_ID!,
+    const updatedAppointment = await apiClient.updateItem<Appointment>(
+      "appointments",
       appointmentId,
-      appointment
+      {
+        ...appointment,
+        schedule: appointment.schedule
+          ? new Date(appointment.schedule).toISOString()
+          : undefined,
+        $updatedAt: new Date().toISOString(),
+      }
     );
 
     if (!updatedAppointment) throw Error;
 
-    const smsMessage = `Greetings from CarePulse. ${type === "schedule" ? `Your appointment is confirmed for ${formatDateTime(appointment.schedule!, timeZone).dateTime} with Dr. ${appointment.primaryPhysician}` : `We regret to inform that your appointment for ${formatDateTime(appointment.schedule!, timeZone).dateTime} is cancelled. Reason:  ${appointment.cancellationReason}`}.`;
-    await sendSMSNotification(userId, smsMessage);
+    if (type !== "cancel") {
+      await sendSMSNotification(userId, "Appointment updated");
+    }
 
     revalidatePath("/admin");
-    return parseStringify(updatedAppointment);
+    return updatedAppointment;
   } catch (error) {
     console.error("An error occurred while scheduling an appointment:", error);
+    throw error;
   }
 };
 
 // GET APPOINTMENT
 export const getAppointment = async (appointmentId: string) => {
   try {
-    const appointment = await databases.getDocument(
-      DATABASE_ID!,
-      APPOINTMENT_COLLECTION_ID!,
+    const appointment = await apiClient.getItem<Appointment>(
+      "appointments",
       appointmentId
     );
 
-    return parseStringify(appointment);
+    return appointment;
   } catch (error) {
     console.error(
       "An error occurred while retrieving the existing patient:",
       error
     );
+    throw error;
   }
 };
